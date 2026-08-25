@@ -73,7 +73,7 @@ func (s *Server) brokerDetail(c *gin.Context) {
 		c.HTML(http.StatusOK, "broker.html", gin.H{"Error": err.Error(), "Name": b.Name})
 		return
 	}
-	c.HTML(http.StatusOK, "broker.html", gin.H{"Name": b.Name, "Services": cat.Services})
+	c.HTML(http.StatusOK, "broker.html", gin.H{"Name": b.Name, "BrokerID": b.ID, "Services": cat.Services})
 }
 
 func (s *Server) instancesView(c *gin.Context) {

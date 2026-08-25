@@ -12,6 +12,7 @@
 <h2>Katalog: {{ .Name }}</h2>
 {{ if .Error }}<p class="err">❌ {{ .Error }}</p>{{ end }}
 {{ range .Services }}
+{{ $svc := . }}
 <div class="card">
   <h3>{{ .Name }} <small>{{ if .Bindable }}bindable{{ else }}nicht bindable{{ end }}</small></h3>
   <p>{{ .Description }}</p>
@@ -23,7 +24,7 @@
       <td>{{ .Description }}</td>
       <td>
         <input id="pname-{{ .ID }}" placeholder="Instanzname">
-        <button onclick="provision('{{ .ID }}')">Provisionieren</button>
+        <button onclick="provision('{{ $svc.ID }}', '{{ .ID }}')">Provisionieren</button>
       </td>
     </tr>
     {{ end }}
@@ -32,10 +33,10 @@
 {{ end }}
 </main>
 <script>
-async function provision(planID) {
+async function provision(serviceID, planID) {
   const name = document.getElementById('pname-' + planID).value || null;
-  const parts = location.pathname.split('/');
-  const r = await fetch(`/api/brokers/${parts[2]}/services/${parts[3]}/plans/${planID}/instances`, {
+  const brokerID = location.pathname.split('/')[2];
+  const r = await fetch(`/api/brokers/${brokerID}/services/${serviceID}/plans/${planID}/instances`, {
     method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})
   });
   const j = await r.json();
