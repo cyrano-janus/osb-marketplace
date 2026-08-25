@@ -1,0 +1,26 @@
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; margin: 0; background: var(--bg, #f6f7f9); color: #1c1e21; }
+header { display: flex; align-items: baseline; gap: 2rem; padding: .8rem 1.5rem; background: #1f2937; color: #fff; }
+header h1 { font-size: 1.2rem; margin: 0; }
+header a { color: #93c5fd; text-decoration: none; margin-right: 1rem; }
+main { max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; }
+h2 { margin-top: 2rem; }
+.card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.card h3 small { color: #667; font-weight: normal; margin-left: .5rem; }
+form#reg-form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+input, button { padding: .45rem .7rem; border-radius: 6px; border: 1px solid #ccc; font-size: .95rem; }
+button { background: #2563eb; border-color: #2563eb; color: #fff; cursor: pointer; }
+button:hover { background: #1d4ed8; }
+table { border-collapse: collapse; width: 100%; background: #fff; margin: .5rem 0; }
+th, td { border: 1px solid #e2e2e2; padding: .5rem .7rem; text-align: left; vertical-align: top; }
+th { background: #eef1f5; }
+.state { padding: .15rem .5rem; border-radius: 999px; font-size: .85rem; }
+.err { color: #b91c1c; }
+pre.creds { max-width: 24rem; overflow: auto; background: #111827; color: #a7f3d0; padding: .5rem; border-radius: 6px; font-size: .8rem; }
+code { background: #eee; padding: .05rem .3rem; border-radius: 4px; }
+@media (prefers-color-scheme: dark) {
+  body { background: #111318; color: #e5e7eb; }
+  .card, table { background: #1b1f27; border-color: #333; }
+  th { background: #232833; }
+  code { background: #2a2f3a; }
+}

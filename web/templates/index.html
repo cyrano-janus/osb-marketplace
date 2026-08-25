@@ -1,0 +1,28 @@
+{{ define "content" }}
+<h2>Registrierte Broker</h2>
+<form id="reg-form" onsubmit="registerBroker(this); return false;">
+  <input name="name" placeholder="Name" required>
+  <input name="url" placeholder="http://broker:8080" required>
+  <input name="user" placeholder="User">
+  <input name="pass" type="password" placeholder="Pass">
+  <button>Broker registrieren</button>
+</form>
+<p id="reg-msg"></p>
+{{ range .Brokers }}
+<div class="card">
+  <h3>{{ .Broker.Name }} <small>{{ .Broker.URL }}</small></h3>
+  <a href="/brokers/{{ .Broker.ID }}">Katalog öffnen</a>
+</div>
+{{ else }}
+<p>Noch keine Broker registriert.</p>
+{{ end }}
+<script>
+async function registerBroker(f) {
+  const body = Object.fromEntries(new FormData(f));
+  const r = await fetch('/api/brokers', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  document.getElementById('reg-msg').textContent = r.ok ? '✅ Registriert (Catalog OK)' : '❌ ' + j.error;
+  if (r.ok) location.reload();
+}
+</script>
+{{ end }}

@@ -1,0 +1,60 @@
+{{ define "content" }}
+<h2>Service-Instanzen</h2>
+<table id="inst-table">
+  <tr><th>Name</th><th>Service</th><th>Plan</th><th>Status</th><th>Erstellt</th><th>Aktionen</th></tr>
+  {{ range .Instances }}
+  <tr>
+    <td>{{ if .Name }}{{ .Name }}{{ else }}<code>{{ .ID }}</code>{{ end }}</td>
+    <td>{{ .ServiceName }}</td>
+    <td>{{ .PlanName }}</td>
+    <td><span class="state state-unknown" data-id="{{ .ID }}">{{ .State }}</span></td>
+    <td>{{ .CreatedAt.Format "02.01.2006 15:04" }}</td>
+    <td>
+      <button onclick="poll('{{ .ID }}')">Status</button>
+      <button onclick="bindInst('{{ .ID }}')">Binden</button>
+      <button onclick="deprovision('{{ .ID }}')">Löschen</button>
+      <pre class="creds" id="creds-{{ .ID }}"></pre>
+    </td>
+  </tr>
+  {{ else }}
+  <tr><td colspan="6">Noch keine Instanzen. Auf der Katalog-Seite eines Brokers provisionieren.</td></tr>
+  {{ end }}
+</table>
+
+<h2>Bindings</h2>
+<table>
+  <tr><th>Instance</th><th>Binding</th><th>Created</th></tr>
+  {{ range .Bindings }}
+  <tr><td><code>{{ .InstanceID }}</code></td><td><code>{{ .ID }}</code></td><td>{{ .CreatedAt.Format "02.01.2006 15:04" }}</td></tr>
+  {{ else }}
+  <tr><td colspan="3">Keine Bindings.</td></tr>
+  {{ end }}
+</table>
+
+<script>
+async function poll(id) {
+  const r = await fetch(`/api/instances/${id}/poll`, {method: 'POST'});
+  const j = await r.json();
+  const el = document.querySelector(`.state[data-id="${id}"]`);
+  if (el) el.textContent = j.state;
+}
+async function bindInst(id) {
+  const r = await fetch(`/api/instances/${id}/bindings`, {method: 'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
+  const j = await r.json();
+  const el = document.getElementById('creds-' + id);
+  if (r.ok) {
+    if (el) el.textContent = JSON.stringify(j.credentials, null, 2);
+    location.reload();
+  } else {
+    alert('❌ ' + j.error);
+  }
+}
+async function deprovision(id) {
+  if (!confirm('Instanz wirklich löschen?')) return;
+  const r = await fetch(`/api/instances/${id}`, {method: 'DELETE'});
+  const j = await r.json();
+  if (r.ok || r.status === 410) location.reload();
+  else alert('❌ ' + (j.error || r.status));
+}
+</script>
+{{ end }}

@@ -1,0 +1,34 @@
+{{ define "content" }}
+<h2>Katalog: {{ .Name }}</h2>
+{{ if .Error }}<p class="err">❌ {{ .Error }}</p>{{ end }}
+{{ range .Services }}
+<div class="card">
+  <h3>{{ .Name }} <small>{{ if .Bindable }}bindable{{ else }}nicht bindable{{ end }}</small></h3>
+  <p>{{ .Description }}</p>
+  <table>
+    <tr><th>Plan</th><th>Beschreibung</th><th></th></tr>
+    {{ range .Plans }}
+    <tr>
+      <td><b>{{ .Name }}</b></td>
+      <td>{{ .Description }}</td>
+      <td>
+        <input id="pname-{{ .ID }}" placeholder="Instanzname">
+        <button onclick="provision('{{ .ID }}')">Provisionieren</button>
+      </td>
+    </tr>
+    {{ end }}
+  </table>
+</div>
+{{ end }}
+<script>
+async function provision(planID) {
+  const name = document.getElementById('pname-' + planID).value || null;
+  const parts = location.pathname.split('/');
+  const r = await fetch(`/api/brokers/${parts[2]}/services/${parts[3]}/plans/${planID}/instances`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})
+  });
+  const j = await r.json();
+  alert(r.ok ? `✅ Instanz ${j.id} angelegt — Status siehe Instances-Seite` : '❌ ' + j.error);
+}
+</script>
+{{ end }}
