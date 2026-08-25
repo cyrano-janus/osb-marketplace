@@ -1,4 +1,14 @@
-{{ define "content" }}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Katalog · OSB Marketplace</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><h1>🛒 OSB Marketplace</h1>
+<nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav></header>
+<main>
 <h2>Katalog: {{ .Name }}</h2>
 {{ if .Error }}<p class="err">❌ {{ .Error }}</p>{{ end }}
 {{ range .Services }}
@@ -20,6 +30,7 @@
   </table>
 </div>
 {{ end }}
+</main>
 <script>
 async function provision(planID) {
   const name = document.getElementById('pname-' + planID).value || null;
@@ -31,4 +42,5 @@ async function provision(planID) {
   alert(r.ok ? `✅ Instanz ${j.id} angelegt — Status siehe Instances-Seite` : '❌ ' + j.error);
 }
 </script>
-{{ end }}
+</body>
+</html>

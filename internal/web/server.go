@@ -3,11 +3,13 @@ package web
 
 import (
 	"fmt"
+	"html/template"
 	"net/http"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/cyrano-janus/osb-marketplace/assets"
 	"github.com/cyrano-janus/osb-marketplace/internal/osbclient"
 	"github.com/cyrano-janus/osb-marketplace/internal/registry"
 )
@@ -22,12 +24,20 @@ func NewServer(reg *registry.Registry) *Server {
 	return &Server{reg: reg, client: osbclient.New()}
 }
 
-// Router baut die Gin-Routen.
+// Router baut die Gin-Routen. Templates und Static sind per go:embed eingebettet.
 func (s *Server) Router() *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
-	r.LoadHTMLGlob("web/templates/*")
-	r.Static("/static", "web/static")
+
+	tmpl := template.Must(template.ParseFS(assets.Templates(), "web/templates/*.html"))
+	r.SetHTMLTemplate(tmpl)
+	staticSub, err := assets.Static()
+	if err != nil {
+		panic(err) // embed-FS ist zur Compile-Zeit fixiert; kann nicht fehlschlagen
+	}
+	r.GET("/static/*filepath", func(c *gin.Context) {
+		c.FileFromFS(c.Param("filepath"), http.FS(staticSub))
+	})
 
 	// UI
 	r.GET("/", s.home)

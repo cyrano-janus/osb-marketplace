@@ -1,4 +1,14 @@
-{{ define "content" }}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Instances · OSB Marketplace</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><h1>🛒 OSB Marketplace</h1>
+<nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav></header>
+<main>
 <h2>Service-Instanzen</h2>
 <table id="inst-table">
   <tr><th>Name</th><th>Service</th><th>Plan</th><th>Status</th><th>Erstellt</th><th>Aktionen</th></tr>
@@ -7,7 +17,7 @@
     <td>{{ if .Name }}{{ .Name }}{{ else }}<code>{{ .ID }}</code>{{ end }}</td>
     <td>{{ .ServiceName }}</td>
     <td>{{ .PlanName }}</td>
-    <td><span class="state state-unknown" data-id="{{ .ID }}">{{ .State }}</span></td>
+    <td><span class="state" data-id="{{ .ID }}">{{ .State }}</span></td>
     <td>{{ .CreatedAt.Format "02.01.2006 15:04" }}</td>
     <td>
       <button onclick="poll('{{ .ID }}')">Status</button>
@@ -30,7 +40,7 @@
   <tr><td colspan="3">Keine Bindings.</td></tr>
   {{ end }}
 </table>
-
+</main>
 <script>
 async function poll(id) {
   const r = await fetch(`/api/instances/${id}/poll`, {method: 'POST'});
@@ -41,20 +51,17 @@ async function poll(id) {
 async function bindInst(id) {
   const r = await fetch(`/api/instances/${id}/bindings`, {method: 'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
   const j = await r.json();
-  const el = document.getElementById('creds-' + id);
-  if (r.ok) {
-    if (el) el.textContent = JSON.stringify(j.credentials, null, 2);
-    location.reload();
-  } else {
-    alert('❌ ' + j.error);
-  }
+  if (r.ok) location.reload();
+  else alert('❌ ' + j.error);
 }
 async function deprovision(id) {
   if (!confirm('Instanz wirklich löschen?')) return;
   const r = await fetch(`/api/instances/${id}`, {method: 'DELETE'});
-  const j = await r.json();
+  const j = await r.json().catch(() => ({}));
   if (r.ok || r.status === 410) location.reload();
   else alert('❌ ' + (j.error || r.status));
 }
+document.querySelectorAll('.state').forEach(el => poll(el.dataset.id));
 </script>
-{{ end }}
+</body>
+</html>

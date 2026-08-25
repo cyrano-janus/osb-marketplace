@@ -1,4 +1,14 @@
-{{ define "content" }}
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>OSB Marketplace</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header><h1>🛒 OSB Marketplace</h1>
+<nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav></header>
+<main>
 <h2>Registrierte Broker</h2>
 <form id="reg-form" onsubmit="registerBroker(this); return false;">
   <input name="name" placeholder="Name" required>
@@ -16,6 +26,7 @@
 {{ else }}
 <p>Noch keine Broker registriert.</p>
 {{ end }}
+</main>
 <script>
 async function registerBroker(f) {
   const body = Object.fromEntries(new FormData(f));
@@ -25,4 +36,5 @@ async function registerBroker(f) {
   if (r.ok) location.reload();
 }
 </script>
-{{ end }}
+</body>
+</html>
