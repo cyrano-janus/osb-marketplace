@@ -152,7 +152,7 @@ func (s *Server) provision(c *gin.Context) {
 	}
 	if err := s.client.Provision(broker, inst.ID, osbclient.ProvisionRequest{
 		ServiceID: serviceID, PlanID: planID, Parameters: req.Parameters,
-	}); err != nil {
+	}, svc.Name, plan.Name, displayName(inst)); err != nil {
 		if ae, ok := err.(*osbclient.APIError); ok {
 			c.JSON(ae.Status, gin.H{"error": ae.Body})
 			return
@@ -176,7 +176,7 @@ func (s *Server) pollInstance(c *gin.Context) {
 		c.JSON(http.StatusGone, gin.H{"error": "broker nicht mehr registriert"})
 		return
 	}
-	state, err := s.client.LastOperation(broker, id)
+	state, err := s.client.LastOperation(broker, id, displayName(inst))
 	if err != nil {
 		inst.State = "unknown"
 	} else {
@@ -196,7 +196,7 @@ func (s *Server) bind(c *gin.Context) {
 	broker, _ := s.reg.Broker(inst.BrokerID)
 	creds, err := s.client.Bind(broker, id, registry.NewID(), osbclient.BindRequest{
 		ServiceID: inst.ServiceID, PlanID: inst.PlanID,
-	})
+	}, displayName(inst))
 	if err != nil {
 		if ae, ok := err.(*osbclient.APIError); ok {
 			c.JSON(ae.Status, gin.H{"error": ae.Body})
@@ -216,7 +216,7 @@ func (s *Server) unbind(c *gin.Context) {
 		return
 	}
 	broker, _ := s.reg.Broker(inst.BrokerID)
-	err := s.client.Unbind(broker, inst.ID, binding.ID, inst.ServiceID, inst.PlanID)
+	err := s.client.Unbind(broker, inst.ID, binding.ID, inst.ServiceID, inst.PlanID, displayName(inst))
 	if err != nil && !isGone(err) {
 		replyErr(c, err)
 		return
@@ -237,7 +237,7 @@ func (s *Server) deprovision(c *gin.Context) {
 		return
 	}
 	broker, _ := s.reg.Broker(inst.BrokerID)
-	err := s.client.Deprovision(broker, id, inst.ServiceID, inst.PlanID)
+	err := s.client.Deprovision(broker, id, inst.ServiceID, inst.PlanID, displayName(inst))
 	if err != nil && !isGone(err) {
 		replyErr(c, err)
 		return
@@ -254,6 +254,14 @@ func (s *Server) lookupPair(c *gin.Context) (*registry.Instance, *registry.Bindi
 		return nil, nil, false
 	}
 	return inst, bind, true
+}
+
+// displayName liefert den Anzeigenamen einer Instanz fürs CF-Log (Name oder ID).
+func displayName(inst *registry.Instance) string {
+	if inst.Name != "" {
+		return inst.Name
+	}
+	return inst.ID
 }
 
 func isGone(err error) bool {

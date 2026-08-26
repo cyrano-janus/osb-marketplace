@@ -134,21 +134,29 @@ type ProvisionRequest struct {
 	Parameters map[string]interface{} `json:"parameters,omitempty"`
 }
 
-// Provision legt eine Service-Instanz an (PUT, idempotent).
-func (c *Client) Provision(b *Broker, instanceID string, req ProvisionRequest) error {
-	return c.doCF(b, "PUT", "/v2/service_instances/"+instanceID+"?accepts_incomplete=false",
-		"cf create-service <service> <plan> <name>", req, nil)
+// Provision legt eine Service-Instanz an (PUT, idempotent). displayName/Service/Plan
+// dienen nur dem CF-CLI-Äquivalent im Request-Log.
+func (c *Client) Provision(b *Broker, instanceID string, req ProvisionRequest, display ...string) error {
+	cf := "cf create-service <service> <plan> <name>"
+	if len(display) == 3 {
+		cf = "cf create-service " + display[0] + " " + display[1] + " " + display[2]
+	}
+	return c.doCF(b, "PUT", "/v2/service_instances/"+instanceID+"?accepts_incomplete=false", cf, req, nil)
 }
 
 // LastOperation fragt GET /v2/service_instances/:id/last_operation ab.
-// Gibt "in progress", "succeeded" oder "failed" zurück.
-func (c *Client) LastOperation(b *Broker, instanceID string) (string, error) {
+// Gibt "in progress", "succeeded" oder "failed" zurück. displayName dient dem Log.
+func (c *Client) LastOperation(b *Broker, instanceID string, displayName ...string) (string, error) {
+	cf := "cf service <name>  # polling"
+	if len(displayName) == 1 {
+		cf = "cf service " + displayName[0] + "  # polling"
+	}
 	var out struct {
 		State       string `json:"state"`
 		Description string `json:"description,omitempty"`
 	}
 	if err := c.doCF(b, "GET", "/v2/service_instances/"+instanceID+"/last_operation",
-		"cf service <name>  # polling", nil, &out); err != nil {
+		cf, nil, &out); err != nil {
 		return "", err
 	}
 	return out.State, nil
@@ -162,30 +170,42 @@ type BindRequest struct {
 	Parameters map[string]interface{} `json:"parameters,omitempty"`
 }
 
-// Bind erzeugt ein Binding und liefert Credentials zurück.
-func (c *Client) Bind(b *Broker, instanceID, bindingID string, req BindRequest) (map[string]interface{}, error) {
+// Bind erzeugt ein Binding und liefert Credentials zurück. instanceName dient dem Log.
+func (c *Client) Bind(b *Broker, instanceID, bindingID string, req BindRequest, instanceName ...string) (map[string]interface{}, error) {
+	cf := "cf bind-service <app> <name>"
+	if len(instanceName) == 1 && instanceName[0] != "" {
+		cf = "cf bind-service <app> " + instanceName[0]
+	}
 	var out struct {
 		Credentials map[string]interface{} `json:"credentials"`
 	}
 	path := fmt.Sprintf("/v2/service_instances/%s/service_bindings/%s", instanceID, bindingID)
-	if err := c.doCF(b, "PUT", path, "cf bind-service <app> <name>", req, &out); err != nil {
+	if err := c.doCF(b, "PUT", path, cf, req, &out); err != nil {
 		return nil, err
 	}
 	return out.Credentials, nil
 }
 
-// Unbind löscht ein Binding.
-func (c *Client) Unbind(b *Broker, instanceID, bindingID, serviceID, planID string) error {
+// Unbind löscht ein Binding. instanceName dient dem Log.
+func (c *Client) Unbind(b *Broker, instanceID, bindingID, serviceID, planID string, instanceName ...string) error {
+	cf := "cf unbind-service <app> <name>"
+	if len(instanceName) == 1 && instanceName[0] != "" {
+		cf = "cf unbind-service <app> " + instanceName[0]
+	}
 	path := fmt.Sprintf("/v2/service_instances/%s/service_bindings/%s?service_id=%s&plan_id=%s",
 		instanceID, bindingID, serviceID, planID)
-	return c.doCF(b, "DELETE", path, "cf unbind-service <app> <name>", nil, nil)
+	return c.doCF(b, "DELETE", path, cf, nil, nil)
 }
 
-// Deprovision löscht eine Service-Instanz.
-func (c *Client) Deprovision(b *Broker, instanceID, serviceID, planID string) error {
+// Deprovision löscht eine Service-Instanz. instanceName dient dem Log.
+func (c *Client) Deprovision(b *Broker, instanceID, serviceID, planID string, instanceName ...string) error {
+	cf := "cf delete-service <name> -f"
+	if len(instanceName) == 1 && instanceName[0] != "" {
+		cf = "cf delete-service " + instanceName[0] + " -f"
+	}
 	path := fmt.Sprintf("/v2/service_instances/%s?service_id=%s&plan_id=%s",
 		instanceID, serviceID, planID)
-	err := c.doCF(b, "DELETE", path, "cf delete-service <name> -f", nil, nil)
+	err := c.doCF(b, "DELETE", path, cf, nil, nil)
 	return err
 }
 

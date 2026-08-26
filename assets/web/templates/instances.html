@@ -17,7 +17,7 @@
     <td>{{ if .Name }}{{ .Name }}{{ else }}<code>{{ .ID }}</code>{{ end }}</td>
     <td>{{ .ServiceName }}</td>
     <td>{{ .PlanName }}</td>
-    <td><span class="state" data-id="{{ .ID }}">{{ .State }}</span></td>
+    <td><span class="state st-{{ .State }}" data-id="{{ .ID }}">{{ .State }}</span></td>
     <td>{{ .CreatedAt.Format "02.01.2006 15:04" }}</td>
     <td>
       <button onclick="poll('{{ .ID }}')">Status</button>
@@ -49,7 +49,10 @@ async function poll(id) {
   const r = await fetch(`/api/instances/${id}/poll`, {method: 'POST'});
   const j = await r.json();
   const el = document.querySelector(`.state[data-id="${id}"]`);
-  if (el) el.textContent = j.state;
+  if (el) {
+    el.textContent = j.state;
+    el.className = 'state st-' + (j.state || '').replace(/\s+/g, '-');
+  }
 }
 async function bindInst(id) {
   const r = await fetch(`/api/instances/${id}/bindings`, {method: 'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
@@ -71,6 +74,7 @@ async function deprovision(id) {
   else alert('❌ ' + (j.error || r.status));
 }
 document.querySelectorAll('.state').forEach(el => poll(el.dataset.id));
+setInterval(() => document.querySelectorAll('.state').forEach(el => poll(el.dataset.id)), 5000);
 </script>
 {{ template "logpanel" }}
 </body>
