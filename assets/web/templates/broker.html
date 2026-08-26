@@ -43,5 +43,6 @@ async function provision(serviceID, planID) {
   alert(r.ok ? `✅ Instanz ${j.id} angelegt — Status siehe Instances-Seite` : '❌ ' + j.error);
 }
 </script>
+{{ template "logpanel" }}
 </body>
 </html>

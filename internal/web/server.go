@@ -11,6 +11,7 @@ import (
 
 	"github.com/cyrano-janus/osb-marketplace/assets"
 	"github.com/cyrano-janus/osb-marketplace/internal/osbclient"
+	"github.com/cyrano-janus/osb-marketplace/internal/osblog"
 	"github.com/cyrano-janus/osb-marketplace/internal/registry"
 )
 
@@ -53,6 +54,9 @@ func (s *Server) Router() *gin.Engine {
 	api.POST("/instances/:id/bindings", s.bind)
 	api.DELETE("/instances/:id/bindings/:bid", s.unbind)
 	api.DELETE("/instances/:id", s.deprovision)
+	api.GET("/requests", func(c *gin.Context) {
+		c.JSON(http.StatusOK, osblog.Std().List())
+	})
 
 	return r
 }

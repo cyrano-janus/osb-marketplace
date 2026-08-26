@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/cyrano-janus/osb-marketplace/internal/osblog"
 )
 
 const APIVersion = "2.17"
@@ -57,6 +59,14 @@ func New() *Client {
 }
 
 func (c *Client) do(b *Broker, method, path string, body, out interface{}) error {
+	start := time.Now()
+	logEntry := func(status int, errMsg string) {
+		osblog.Std().Add(osblog.Entry{
+			Time: start, Method: method,
+			Path:  strings.TrimRight(b.URL, "/") + path,
+			Status: status, Duration: time.Since(start).Milliseconds(), Error: errMsg,
+		})
+	}
 	var rdr io.Reader
 	if body != nil {
 		buf, err := json.Marshal(body)
@@ -77,13 +87,16 @@ func (c *Client) do(b *Broker, method, path string, body, out interface{}) error
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
+		logEntry(0, err.Error())
 		return err
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 400 {
+		logEntry(resp.StatusCode, string(data))
 		return &APIError{Status: resp.StatusCode, Body: string(data)}
 	}
+	logEntry(resp.StatusCode, "")
 	if out != nil && len(data) > 0 {
 		return json.Unmarshal(data, out)
 	}
