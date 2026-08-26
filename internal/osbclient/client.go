@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -60,6 +61,67 @@ func New() *Client {
 
 func (c *Client) do(b *Broker, method, path string, body, out interface{}) error {
 	return c.doCF(b, method, path, "", body, out)
+}
+
+// doCFStatus wie doCF, aber 202 gilt als Erfolg und der Rohbody wird in
+// APIError-Form nicht geworfen: Der Aufrufer erhält den Status via out bzw.
+// muss 202 selbst interpretieren. Implementiert über einen Flag im Client
+// wäre unsauber; daher dupliziert doCFStatus die Statuslogik minimal.
+func (c *Client) doCFStatus(b *Broker, method, path, cfCmd string, body, out interface{}) error {
+	start := time.Now()
+	logEntry := func(status int, errMsg string) {
+		osblog.Std().Add(osblog.Entry{
+			Time: start, Method: method,
+			Path:  strings.TrimRight(b.URL, "/") + path,
+			Status: status, Duration: time.Since(start).Milliseconds(), Error: errMsg,
+			CFCommand: cfCmd,
+		})
+	}
+	var rdr io.Reader
+	if body != nil {
+		buf, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		rdr = bytes.NewReader(buf)
+	}
+	req, err := http.NewRequest(method, strings.TrimRight(b.URL, "/")+path, rdr)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("X-Broker-API-Version", APIVersion)
+	req.Header.Set("Content-Type", "application/json")
+	if b.User != "" || b.Pass != "" {
+		token := base64.StdEncoding.EncodeToString([]byte(b.User + ":" + b.Pass))
+		req.Header.Set("Authorization", "Basic "+token)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		logEntry(0, err.Error())
+		return err
+	}
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	switch {
+	case resp.StatusCode == http.StatusAccepted:
+		// Async akzeptiert: Body (operation-Token) an Aufrufer durchreichen.
+		logEntry(resp.StatusCode, "")
+		if out != nil && len(data) > 0 {
+			if jerr := json.Unmarshal(data, out); jerr == nil {
+				return nil
+			}
+		}
+		// Kein/ungültiges operation-JSON: trotzdem OK, Token bleibt leer.
+		return &APIError{Status: resp.StatusCode, Body: string(data)}
+	case resp.StatusCode >= 400:
+		logEntry(resp.StatusCode, string(data))
+		return &APIError{Status: resp.StatusCode, Body: string(data)}
+	}
+	logEntry(resp.StatusCode, "")
+	if out != nil && len(data) > 0 {
+		return json.Unmarshal(data, out)
+	}
+	return nil
 }
 
 // doCF wie do, mit CF-CLI-Äquivalent fürs Request-Log.
@@ -134,19 +196,36 @@ type ProvisionRequest struct {
 	Parameters map[string]interface{} `json:"parameters,omitempty"`
 }
 
-// Provision legt eine Service-Instanz an (PUT, idempotent). displayName/Service/Plan
-// dienen nur dem CF-CLI-Äquivalent im Request-Log.
-func (c *Client) Provision(b *Broker, instanceID string, req ProvisionRequest, display ...string) error {
+// Provision legt eine Service-Instanz an. Sendet accepts_incomplete=true und
+// handhabt 201 (sync fertig) sowie 202 (async, operation-Token im Body).
+// display = [service, plan, name] fürs CF-Log.
+func (c *Client) Provision(b *Broker, instanceID string, req ProvisionRequest, display ...string) (state string, operation string, err error) {
 	cf := "cf create-service <service> <plan> <name>"
 	if len(display) == 3 {
 		cf = "cf create-service " + display[0] + " " + display[1] + " " + display[2]
 	}
-	return c.doCF(b, "PUT", "/v2/service_instances/"+instanceID+"?accepts_incomplete=false", cf, req, nil)
+	var out struct {
+		Operation string `json:"operation"`
+	}
+	err = c.doCFStatus(b, "PUT", "/v2/service_instances/"+instanceID+"?accepts_incomplete=true", cf, req, &out)
+	if ae, ok := err.(*APIError); ok && ae.Status == http.StatusAccepted {
+		return "in progress", ae.Body, nil // Body enthält bei 202 das operation-JSON
+	}
+	if err != nil {
+		return "", "", err
+	}
+	return "succeeded", out.Operation, nil
 }
 
 // LastOperation fragt GET /v2/service_instances/:id/last_operation ab.
-// Gibt "in progress", "succeeded" oder "failed" zurück. displayName dient dem Log.
+// Gibt "in progress", "succeeded" oder "failed" zurück. displayName dient dem Log,
+// operation ist das Token aus der 202-Antwort (leer bei synchroner Erstellung).
 func (c *Client) LastOperation(b *Broker, instanceID string, displayName ...string) (string, error) {
+	return c.LastOperationOp(b, instanceID, "", displayName...)
+}
+
+// LastOperationOp wie LastOperation, mit operation-Token.
+func (c *Client) LastOperationOp(b *Broker, instanceID, operation string, displayName ...string) (string, error) {
 	cf := "cf service <name>  # polling"
 	if len(displayName) == 1 {
 		cf = "cf service " + displayName[0] + "  # polling"
@@ -155,8 +234,11 @@ func (c *Client) LastOperation(b *Broker, instanceID string, displayName ...stri
 		State       string `json:"state"`
 		Description string `json:"description,omitempty"`
 	}
-	if err := c.doCF(b, "GET", "/v2/service_instances/"+instanceID+"/last_operation",
-		cf, nil, &out); err != nil {
+	path := "/v2/service_instances/" + instanceID + "/last_operation"
+	if operation != "" {
+		path += "?operation=" + url.QueryEscape(operation)
+	}
+	if err := c.doCF(b, "GET", path, cf, nil, &out); err != nil {
 		return "", err
 	}
 	return out.State, nil

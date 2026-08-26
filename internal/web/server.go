@@ -150,9 +150,10 @@ func (s *Server) provision(c *gin.Context) {
 		State:       "provisioning",
 		Params:      req.Parameters,
 	}
-	if err := s.client.Provision(broker, inst.ID, osbclient.ProvisionRequest{
+	state, operation, err := s.client.Provision(broker, inst.ID, osbclient.ProvisionRequest{
 		ServiceID: serviceID, PlanID: planID, Parameters: req.Parameters,
-	}, svc.Name, plan.Name, displayName(inst)); err != nil {
+	}, svc.Name, plan.Name, displayName(inst))
+	if err != nil {
 		if ae, ok := err.(*osbclient.APIError); ok {
 			c.JSON(ae.Status, gin.H{"error": ae.Body})
 			return
@@ -160,6 +161,8 @@ func (s *Server) provision(c *gin.Context) {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
 		return
 	}
+	inst.Operation = operation
+	inst.State = state
 	s.reg.PutInstance(inst)
 	c.JSON(http.StatusCreated, inst)
 }
@@ -176,7 +179,7 @@ func (s *Server) pollInstance(c *gin.Context) {
 		c.JSON(http.StatusGone, gin.H{"error": "broker nicht mehr registriert"})
 		return
 	}
-	state, err := s.client.LastOperation(broker, id, displayName(inst))
+	state, err := s.client.LastOperationOp(broker, id, inst.Operation, displayName(inst))
 	if err != nil {
 		inst.State = "unknown"
 	} else {

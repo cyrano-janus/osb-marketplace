@@ -23,6 +23,7 @@ type Instance struct {
 	Name        string                 `json:"name"` // Anzeigename vom Nutzer
 	CreatedAt   time.Time              `json:"created_at"`
 	State       string                 `json:"state"` // in progress / succeeded / failed
+	Operation   string                 `json:"operation,omitempty"`
 	Params      map[string]interface{} `json:"params,omitempty"`
 }
 
