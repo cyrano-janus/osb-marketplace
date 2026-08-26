@@ -30,7 +30,12 @@ func (s *Server) Router() *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery())
 
-	tmpl := template.Must(template.ParseFS(assets.Templates(), "web/templates/*.html"))
+	tmpl := template.New("root")
+	tmpl.Funcs(template.FuncMap{
+		"svcColor": svcColor,
+		"svcLogo":  svcLogo,
+	})
+	tmpl = template.Must(tmpl.ParseFS(assets.Templates(), "web/templates/*.html"))
 	r.SetHTMLTemplate(tmpl)
 	staticSub, err := assets.Static()
 	if err != nil {

@@ -11,26 +11,33 @@
 <main>
 <h2>Katalog: {{ .Name }}</h2>
 {{ if .Error }}<p class="err">❌ {{ .Error }}</p>{{ end }}
+<div class="catalog-grid">
 {{ range .Services }}
-{{ $svc := . }}
-<div class="card">
-  <h3>{{ .Name }} <small>{{ if .Bindable }}bindable{{ else }}nicht bindable{{ end }}</small></h3>
-  <p>{{ .Description }}</p>
-  <table>
-    <tr><th>Plan</th><th>Beschreibung</th><th></th></tr>
-    {{ range .Plans }}
-    <tr>
-      <td><b>{{ .Name }}</b></td>
-      <td>{{ .Description }}</td>
-      <td>
-        <input id="pname-{{ .ID }}" placeholder="Instanzname">
-        <button onclick="provision('{{ $svc.ID }}', '{{ .ID }}')">Provisionieren</button>
-      </td>
-    </tr>
-    {{ end }}
-  </table>
-</div>
+  <div class="svc-card" style="--accent: {{ svcColor .Name }}">
+    <div class="svc-head">
+      <span class="svc-logo">{{ svcLogo .Name }}</span>
+      <h3>{{ .Name }}<small>{{ if .Bindable }}bindable{{ else }}nicht bindable{{ end }}</small></h3>
+    </div>
+    <p class="svc-desc">{{ .Description }}</p>
+    {{ if .Tags }}<p class="svc-tags">{{ range .Tags }}<span class="tag">{{ . }}</span>{{ end }}</p>{{ end }}
+    <table class="plan-table">
+      <tr><th>Plan</th><th>Beschreibung</th><th></th></tr>
+      {{ $svc := . }}
+      {{ range .Plans }}
+      <tr>
+        <td><b>{{ .Name }}</b></td>
+        <td>{{ .Description }}</td>
+        <td>
+          <input id="pname-{{ .ID }}" placeholder="Instanzname">
+          <button onclick="provision('{{ $svc.ID }}', '{{ .ID }}')">Provisionieren</button>
+        </td>
+      </tr>
+      {{ end }}
+    </table>
+  </div>
 {{ end }}
+</div>
+{{ if not .Services }}<p>Keine Services im Katalog.</p>{{ end }}
 </main>
 <script>
 async function provision(serviceID, planID) {

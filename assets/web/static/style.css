@@ -7,6 +7,25 @@ main { max-width: 60rem; margin: 1.5rem auto; padding: 0 1rem; }
 h2 { margin-top: 2rem; }
 .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin: 1rem 0; }
 .card h3 small { color: #667; font-weight: normal; margin-left: .5rem; }
+
+/* Katalog-Card-Grid */
+.catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 1rem; }
+.svc-card { background: #fff; border: 1px solid #e2e2e2; border-radius: 10px; padding: .9rem 1.1rem;
+  border-top: 4px solid var(--accent, #2563eb); transition: box-shadow .15s, transform .15s; }
+.svc-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.12); transform: translateY(-1px); }
+.svc-head { display: flex; align-items: center; gap: .6rem; }
+.svc-logo { display: flex; align-items: center; }
+.svc-head h3 { margin: 0; font-size: 1.05rem; }
+.svc-head h3 small { color: #888; font-weight: normal; font-size: .78rem; }
+.svc-desc { color: #555; font-size: .9rem; margin: .35rem 0 .2rem; }
+.svc-tags { margin: .2rem 0 .4rem; }
+.tag { display: inline-block; background: #eef; color: #346; border-radius: 999px;
+  padding: .05rem .5rem; font-size: .72rem; margin: .05rem .25rem .05rem 0; }
+.plan-table { width: 100%; border-collapse: collapse; margin-top: .4rem; }
+.plan-table th, .plan-table td { border: 1px solid #eee; padding: .35rem .5rem; text-align: left; font-size: .88rem; }
+.plan-table th { background: #f6f7f9; font-weight: 600; }
+.plan-table td input { padding: .3rem .4rem; font-size: .85rem; }
+.plan-table td button { padding: .3rem .6rem; font-size: .85rem; }
 form#reg-form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
 input, button { padding: .45rem .7rem; border-radius: 6px; border: 1px solid #ccc; font-size: .95rem; }
 button { background: #2563eb; border-color: #2563eb; color: #fff; cursor: pointer; }
