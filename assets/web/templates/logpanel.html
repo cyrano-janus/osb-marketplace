@@ -18,6 +18,8 @@
 #osb-log-table .m { color: #93c5fd; font-weight: bold; }
 #osb-log-table .u { color: #a5f3fc; word-break: break-all; white-space: normal; }
 #osb-log-table .s2 { color: #86efac; } #osb-log-table .s3 { color: #fde047; }
+#osb-log-table .dollar { color: #86efac; font-weight: bold; }
+#osb-log-panel td:nth-child(2) { color: #fef9c3; }
 #osb-log-table .s4, #osb-log-table .s5, #osb-log-table .sE { color: #fca5a5; font-weight: bold; }
 </style>
 <script>
@@ -32,8 +34,10 @@ async function refreshLog() {
     t.innerHTML = rows.slice(-30).reverse().map(e => {
       const cls = e.status === 0 ? 'sE' : 's' + String(e.status)[0];
       const time = new Date(e.time).toLocaleTimeString('de-DE');
-      return `<tr><td>${time}</td><td class="m">${e.method}</td>` +
-             `<td class="u">${e.path.replace(/^https?:\/\/[^/]+/, '')}</td>` +
+      const label = e.cf_command
+        ? `<span class="dollar">$</span> ${e.cf_command}`
+        : `<span class="m">${e.method}</span> <span class="u">${e.path.replace(/^https?:\/\/[^/]+/, '')}</span>`;
+      return `<tr><td>${time}</td><td>${label}</td>` +
              `<td class="${cls}">${e.status || 'ERR'}</td>` +
              `<td>${e.duration_ms}ms</td></tr>`;
     }).join('');

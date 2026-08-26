@@ -59,12 +59,18 @@ func New() *Client {
 }
 
 func (c *Client) do(b *Broker, method, path string, body, out interface{}) error {
+	return c.doCF(b, method, path, "", body, out)
+}
+
+// doCF wie do, mit CF-CLI-Äquivalent fürs Request-Log.
+func (c *Client) doCF(b *Broker, method, path, cfCmd string, body, out interface{}) error {
 	start := time.Now()
 	logEntry := func(status int, errMsg string) {
 		osblog.Std().Add(osblog.Entry{
 			Time: start, Method: method,
 			Path:  strings.TrimRight(b.URL, "/") + path,
 			Status: status, Duration: time.Since(start).Milliseconds(), Error: errMsg,
+			CFCommand: cfCmd,
 		})
 	}
 	var rdr io.Reader
@@ -130,7 +136,8 @@ type ProvisionRequest struct {
 
 // Provision legt eine Service-Instanz an (PUT, idempotent).
 func (c *Client) Provision(b *Broker, instanceID string, req ProvisionRequest) error {
-	return c.do(b, "PUT", "/v2/service_instances/"+instanceID+"?accepts_incomplete=false", req, nil)
+	return c.doCF(b, "PUT", "/v2/service_instances/"+instanceID+"?accepts_incomplete=false",
+		"cf create-service <service> <plan> <name>", req, nil)
 }
 
 // LastOperation fragt GET /v2/service_instances/:id/last_operation ab.
@@ -140,7 +147,8 @@ func (c *Client) LastOperation(b *Broker, instanceID string) (string, error) {
 		State       string `json:"state"`
 		Description string `json:"description,omitempty"`
 	}
-	if err := c.do(b, "GET", "/v2/service_instances/"+instanceID+"/last_operation", nil, &out); err != nil {
+	if err := c.doCF(b, "GET", "/v2/service_instances/"+instanceID+"/last_operation",
+		"cf service <name>  # polling", nil, &out); err != nil {
 		return "", err
 	}
 	return out.State, nil
@@ -160,7 +168,7 @@ func (c *Client) Bind(b *Broker, instanceID, bindingID string, req BindRequest) 
 		Credentials map[string]interface{} `json:"credentials"`
 	}
 	path := fmt.Sprintf("/v2/service_instances/%s/service_bindings/%s", instanceID, bindingID)
-	if err := c.do(b, "PUT", path, req, &out); err != nil {
+	if err := c.doCF(b, "PUT", path, "cf bind-service <app> <name>", req, &out); err != nil {
 		return nil, err
 	}
 	return out.Credentials, nil
@@ -170,14 +178,14 @@ func (c *Client) Bind(b *Broker, instanceID, bindingID string, req BindRequest) 
 func (c *Client) Unbind(b *Broker, instanceID, bindingID, serviceID, planID string) error {
 	path := fmt.Sprintf("/v2/service_instances/%s/service_bindings/%s?service_id=%s&plan_id=%s",
 		instanceID, bindingID, serviceID, planID)
-	return c.do(b, "DELETE", path, nil, nil)
+	return c.doCF(b, "DELETE", path, "cf unbind-service <app> <name>", nil, nil)
 }
 
 // Deprovision löscht eine Service-Instanz.
 func (c *Client) Deprovision(b *Broker, instanceID, serviceID, planID string) error {
 	path := fmt.Sprintf("/v2/service_instances/%s?service_id=%s&plan_id=%s",
 		instanceID, serviceID, planID)
-	err := c.do(b, "DELETE", path, nil, nil)
+	err := c.doCF(b, "DELETE", path, "cf delete-service <name> -f", nil, nil)
 	return err
 }
 
