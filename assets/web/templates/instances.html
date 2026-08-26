@@ -24,6 +24,7 @@
       <button onclick="bindInst('{{ .ID }}')">Binden</button>
       {{ range .BindingsList }}
       <button onclick="unbind('{{ .InstanceID }}', '{{ .ID }}')" title="{{ .ID }}">Unbind</button>
+      <button onclick="showConnect('{{ .InstanceID }}', '{{ .ID }}')">Verbinden</button>
       {{ end }}
       <button onclick="deprovision('{{ .ID }}')">Löschen</button>
       <pre class="creds" id="creds-{{ .ID }}"></pre>
@@ -44,6 +45,94 @@
   {{ end }}
 </table>
 </main>
+
+<!-- Connect-Dialog -->
+<div id="connect-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10000; align-items:center; justify-content:center;">
+  <div style="background:#fff; border-radius:10px; max-width:44rem; width:92vw; max-height:85vh; overflow:auto; padding:1.2rem 1.4rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0;">🔌 Verbinden mit <code id="conn-inst-name"></code></h3>
+      <button onclick="closeConnect()" style="background:#666;">✕</button>
+    </div>
+    <p style="color:#666; font-size:.85rem;">Host/Port sind Cluster-intern (<code>*.svc.cluster.local</code>). Für Zugriff von außerhalb des Clusters: <code>kubectl port-forward svc/&lt;name&gt; &lt;lport&gt;:6379</code> o.ä.</p>
+    <div id="conn-body"></div>
+  </div>
+</div>
+<style>
+.conn-snippet { background:#111827; color:#a7f3d0; padding:.6rem .8rem; border-radius:6px;
+  font-family: ui-monospace, monospace; font-size:.82rem; overflow-x:auto; margin:.2rem 0 .9rem; }
+.conn-label { font-weight:bold; margin-top:.7rem; display:block; }
+.copy-btn { background:#374151; border-color:#374151; padding:.15rem .5rem; font-size:.75rem; margin-left:.4rem; }
+.kv { font-family:ui-monospace,monospace; font-size:.85rem; }
+.kv b { color:#2563eb; }
+</style>
+<script>
+let connCreds = null, connInstName = '';
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+function copyText(txt) {
+  navigator.clipboard.writeText(txt).then(() => {}, () => {});
+}
+
+async function showConnect(instID, bindID) {
+  const r = await fetch(`/api/instances/${instID}/bindings/${bindID}/credentials`);
+  if (!r.ok) { alert('❌ Credentials nicht abrufbar'); return; }
+  const j = await r.json();
+  connCreds = j.credentials || {};
+  const row = [...document.querySelectorAll(`#inst-table tr`)].find(tr => tr.innerHTML.includes(instID));
+  connInstName = row ? row.querySelector('td').textContent.trim() : instID;
+  document.getElementById('conn-inst-name').textContent = connInstName;
+  renderConnect();
+  document.getElementById('connect-modal').style.display = 'flex';
+}
+function closeConnect() { document.getElementById('connect-modal').style.display = 'none'; }
+
+function snippet(title, text) {
+  return `<span class="conn-label">${title}<button class="copy-btn" onclick="copyText(this.dataset.t)" data-t="${esc(text).replace(/"/g,'&quot;')}">📋 Kopieren</button></span>` +
+         `<pre class="conn-snippet">${esc(text)}</pre>`;
+}
+
+function renderConnect() {
+  const c = connCreds;
+  const uri = c.uri || c.connection_string || c.connectionString || '';
+  const host = c.host || c.hostname || '';
+  const port = c.port || c.ports && (c.ports[0] !== undefined ? c.ports[0] : '') || '';
+  const user = c.username || c.user || '';
+  const pass = c.password || c.pass || '';
+  const dbname = c.database || c.db_name || c.dbname || '';
+  let html = '';
+
+  // URI zuerst (deckt postgres://, amqp://, redis:// etc. ab)
+  if (uri) html += snippet('Verbindungs-URI', uri);
+
+  // psql
+  if (uri.includes('postgres') || (host && port === '5432')) {
+    html += snippet('psql', `psql "${uri}"`);
+    html += snippet('psycopg2 (Python)', `import psycopg2\nconn = psycopg2.connect("${uri}")`);
+    if (dbname) html += snippet('psql mit Einzelparametern', `psql -h ${host} -p ${port} -U ${user} -d ${dbname}`);
+  }
+  // Redis/Valkey
+  if (uri.includes('redis') || port === '6379') {
+    html += snippet('redis-cli', `redis-cli -u ${uri}`);
+  }
+  // AMQP / RabbitMQ
+  if (uri.includes('amqp')) {
+    html += snippet('Python (pika)', `import pika\nparams = pika.URLParameters("${uri}")\nconn = pika.BlockingConnection(params)`);
+    html += snippet('Management-UI', 'Port 15672 des Service per port-forward freigeben und im Browser öffnen.');
+  }
+  // S3 / SeaweedFS
+  if ('access_key' in c || 'secret_key' in c || c.accessKey) {
+    html += snippet('AWS CLI / s5cmd', `export AWS_ACCESS_KEY_ID=${c.access_key || c.accessKey || ''}\nexport AWS_SECRET_ACCESS_KEY=${c.secret_key || c.secretKey || ''}\n# endpoint: ${c.endpoint || host}`);
+  }
+
+  // Schlüssel/Wert-Tabelle aller Credential-Felder
+  let kv = Object.entries(c).filter(([k]) => k !== 'default_user.conf')
+    .map(([k, v]) => `<tr><td class="kv"><b>${esc(k)}</b></td><td class="kv">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</td></tr>`).join('');
+  if (kv) html += `<span class="conn-label">Alle Credential-Felder</span><table style="margin-top:.3rem"><tbody>${kv}</tbody></table>`;
+  if (!html) html = '<p>Credentials leer.</p>';
+  document.getElementById('conn-body').innerHTML = html;
+}
+</script>
 <script>
 async function poll(id) {
   const r = await fetch(`/api/instances/${id}/poll`, {method: 'POST'});

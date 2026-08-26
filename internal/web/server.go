@@ -57,6 +57,15 @@ func (s *Server) Router() *gin.Engine {
 	api.GET("/requests", func(c *gin.Context) {
 		c.JSON(http.StatusOK, osblog.Std().List())
 	})
+	// GET /api/instances/:id/bindings/:bid/credentials → Binding-Creds für Connect-Dialog
+	api.GET("/instances/:id/bindings/:bid/credentials", func(c *gin.Context) {
+		bind, ok := s.reg.GetBinding(c.Param("bid"))
+		if !ok {
+			c.JSON(http.StatusNotFound, gin.H{"error": "unbekanntes binding"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"credentials": bind.Credentials})
+	})
 
 	return r
 }
