@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 
@@ -198,5 +199,17 @@ func (r *Registry) ListBindingsByInstance(instanceID string) []*Binding {
 			out = append(out, v)
 		}
 	}
+	return out
+}
+
+// ListBindings liefert alle Bindings (älteste zuerst).
+func (r *Registry) ListBindings() []*Binding {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*Binding, 0, len(r.bindings))
+	for _, v := range r.bindings {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
 	return out
 }

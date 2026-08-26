@@ -81,7 +81,15 @@ func (s *Server) brokerDetail(c *gin.Context) {
 }
 
 func (s *Server) instancesView(c *gin.Context) {
-	c.HTML(http.StatusOK, "instances.html", gin.H{"Instances": s.reg.ListInstances(), "Bindings": nil})
+	insts := s.reg.ListInstances()
+	views := make([]*instanceView, 0, len(insts))
+	for _, in := range insts {
+		views = append(views, newInstanceView(in, s.reg.ListBindingsByInstance(in.ID)))
+	}
+	c.HTML(http.StatusOK, "instances.html", gin.H{
+		"Instances": views,
+		"Bindings":  s.reg.ListBindings(),
+	})
 }
 
 type registerReq struct {

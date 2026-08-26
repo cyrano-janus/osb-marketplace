@@ -22,6 +22,9 @@
     <td>
       <button onclick="poll('{{ .ID }}')">Status</button>
       <button onclick="bindInst('{{ .ID }}')">Binden</button>
+      {{ range .BindingsList }}
+      <button onclick="unbind('{{ .InstanceID }}', '{{ .ID }}')" title="{{ .ID }}">Unbind</button>
+      {{ end }}
       <button onclick="deprovision('{{ .ID }}')">Löschen</button>
       <pre class="creds" id="creds-{{ .ID }}"></pre>
     </td>
@@ -53,6 +56,12 @@ async function bindInst(id) {
   const j = await r.json();
   if (r.ok) location.reload();
   else alert('❌ ' + j.error);
+}
+async function unbind(instID, bindID) {
+  if (!confirm('Binding wirklich lösen?')) return;
+  const r = await fetch(`/api/instances/${instID}/bindings/${bindID}`, {method: 'DELETE'});
+  if (r.ok || r.status === 410) location.reload();
+  else { const j = await r.json().catch(() => ({})); alert('❌ ' + (j.error || r.status)); }
 }
 async function deprovision(id) {
   if (!confirm('Instanz wirklich löschen?')) return;
