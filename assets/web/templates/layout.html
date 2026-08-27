@@ -1,0 +1,23 @@
+{{/* Gemeinsame Bausteine aller Seiten. Aufruf: {{ template "head" "Instances" }} */}}
+{{ define "head" }}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if . }}{{ . }} · {{ end }}OSB Marketplace</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+{{ end }}
+
+{{ define "topnav" }}
+<header>
+  <h1>🛒 OSB Marketplace</h1>
+  <nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav>
+</header>
+{{ end }}
+
+{{ define "logpanel" }}
+<div id="osb-log-panel">
+  <div id="osb-log-head"><span>📡 OSB-Requests</span><span id="osb-log-toggle">▾</span></div>
+  <div id="osb-log-body"><table id="osb-log-table"></table></div>
+</div>
+<script src="/static/logpanel.js" defer></script>
+{{ end }}

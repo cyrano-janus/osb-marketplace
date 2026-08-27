@@ -17,82 +17,11 @@ type Entry struct {
 	CFCommand string    `json:"cf_command,omitempty"` // CF-CLI-Äquivalent
 }
 
-// CFCommand beschreibt einen CF-CLI-Befehl für den Log.
-type CFCommand struct {
-	Cmd  string // z.B. "create-service"
-	Args []string
-}
-
-// String rendert den Befehl als "cf <cmd> <args...>".
-func (c CFCommand) String() string {
-	if c.Cmd == "" {
-		return ""
-	}
-	return "cf " + c.Cmd + " " + joinArgs(c.Args)
-}
-
-func joinArgs(args []string) string {
-	out := make([]string, len(args))
-	for i, a := range args {
-		if containsSpace(a) {
-			out[i] = `"` + a + `"`
-		} else {
-			out[i] = a
-		}
-	}
-	return join(out)
-}
-
-func containsSpace(s string) bool {
-	for _, r := range s {
-		if r == ' ' {
-			return true
-		}
-	}
-	return false
-}
-
-func join(parts []string) string {
-	s := ""
-	for i, p := range parts {
-		if i > 0 {
-			s += " "
-		}
-		s += p
-	}
-	return s
-}
-
-// SetCF hinterlegt das CF-Äquivalent im globalen Log (Aufruf vor dem Broker-Call).
-var pending = struct {
-	sync.Mutex
-	m map[string]CFCommand // key: method+path
-}{m: map[string]CFCommand{}}
-
-// Annotate merkt sich das CF-Kommando für den nächsten Aufruf mit method+path.
-func (l *Log) Annotate(method, path string, cmd CFCommand) {
-	pending.Lock()
-	pending.m[method+" "+path] = cmd
-	pending.Unlock()
-}
-
-// TakeCF holt (und entfernt) das gemerkte Kommando.
-func (l *Log) TakeCF(method, path string) CFCommand {
-	pending.Lock()
-	defer pending.Unlock()
-	key := method + " " + path
-	cmd := pending.m[key]
-	delete(pending.m, key)
-	return cmd
-}
-
 // Log ist ein thread-sicherer Ringpuffer von Entries.
 type Log struct {
 	mu      sync.Mutex
 	entries []Entry
 	max     int
-	next    chan func([]Entry) []Entry // serialisiert via Do
-	notify  []func(Entry)
 }
 
 var std = New(200)
@@ -102,21 +31,22 @@ func Std() *Log { return std }
 
 // New erzeugt einen Ringpuffer mit max Einträgen.
 func New(max int) *Log {
-	return &Log{max: max, next: make(chan func([]Entry) []Entry, 1)}
+	if max < 1 {
+		max = 1
+	}
+	return &Log{max: max, entries: make([]Entry, 0, max)}
 }
 
 // Add hängt einen Entry an und verwirft den ältesten bei Überlauf.
 func (l *Log) Add(e Entry) {
 	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.entries) == l.max {
+		copy(l.entries, l.entries[1:])
+		l.entries[l.max-1] = e
+		return
+	}
 	l.entries = append(l.entries, e)
-	if len(l.entries) > l.max {
-		l.entries = l.entries[len(l.entries)-l.max:]
-	}
-	subs := append([]func(Entry){}, l.notify...)
-	l.mu.Unlock()
-	for _, fn := range subs {
-		fn(e)
-	}
 }
 
 // List gibt eine Kopie aller Entries zurück (älteste zuerst).

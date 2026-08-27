@@ -1,170 +1,62 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>Instances · OSB Marketplace</title>
-  <link rel="stylesheet" href="/static/style.css">
-</head>
+<head>{{ template "head" "Instances" }}</head>
 <body>
-<header><h1>🛒 OSB Marketplace</h1>
-<nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav></header>
+{{ template "topnav" }}
 <main>
 <h2>Service-Instanzen</h2>
 <table id="inst-table">
-  <tr><th>Name</th><th>Service</th><th>Plan</th><th>Status</th><th>Erstellt</th><th>Aktionen</th></tr>
+  <thead><tr><th>Name</th><th>Service</th><th>Plan</th><th>Status</th><th>Erstellt</th><th>Aktionen</th></tr></thead>
+  <tbody>
   {{ range .Instances }}
-  <tr>
+  <tr data-id="{{ .ID }}" data-name="{{ .DisplayName }}">
     <td>{{ if .Name }}{{ .Name }}{{ else }}<code>{{ .ID }}</code>{{ end }}</td>
     <td>{{ .ServiceName }}</td>
     <td>{{ .PlanName }}</td>
     <td><span class="state st-{{ .State }}" data-id="{{ .ID }}">{{ .State }}</span></td>
-    <td>{{ .CreatedAt.Format "02.01.2006 15:04" }}</td>
+    <td class="nowrap">{{ .CreatedAt.Format "02.01.2006 15:04" }}</td>
     <td>
-      <button onclick="poll('{{ .ID }}')">Status</button>
-      <button onclick="bindInst('{{ .ID }}')">Binden</button>
+      <button data-act="poll" data-id="{{ .ID }}">Status</button>
+      <button data-act="bind" data-id="{{ .ID }}">Binden</button>
       {{ range .BindingsList }}
-      <button onclick="unbind('{{ .InstanceID }}', '{{ .ID }}')" title="{{ .ID }}">Unbind</button>
-      <button onclick="showConnect('{{ .InstanceID }}', '{{ .ID }}')">Verbinden</button>
+      <button data-act="connect" data-id="{{ .InstanceID }}" data-bid="{{ .ID }}">Verbinden</button>
+      <button data-act="unbind" data-id="{{ .InstanceID }}" data-bid="{{ .ID }}" title="Binding {{ .ID }}">Unbind</button>
       {{ end }}
-      <button onclick="deprovision('{{ .ID }}')">Löschen</button>
-      <pre class="creds" id="creds-{{ .ID }}"></pre>
+      <button class="btn-danger" data-act="deprovision" data-id="{{ .ID }}">Löschen</button>
     </td>
   </tr>
   {{ else }}
   <tr><td colspan="6">Noch keine Instanzen. Auf der Katalog-Seite eines Brokers provisionieren.</td></tr>
   {{ end }}
+  </tbody>
 </table>
 
 <h2>Bindings</h2>
 <table>
-  <tr><th>Instance</th><th>Binding</th><th>Created</th></tr>
+  <thead><tr><th>Instance</th><th>Binding</th><th>Created</th></tr></thead>
+  <tbody>
   {{ range .Bindings }}
-  <tr><td><code>{{ .InstanceID }}</code></td><td><code>{{ .ID }}</code></td><td>{{ .CreatedAt.Format "02.01.2006 15:04" }}</td></tr>
+  <tr><td><code>{{ .InstanceID }}</code></td><td><code>{{ .ID }}</code></td><td class="nowrap">{{ .CreatedAt.Format "02.01.2006 15:04" }}</td></tr>
   {{ else }}
   <tr><td colspan="3">Keine Bindings.</td></tr>
   {{ end }}
+  </tbody>
 </table>
 </main>
 
-<!-- Connect-Dialog -->
-<div id="connect-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:10000; align-items:center; justify-content:center;">
-  <div style="background:#fff; border-radius:10px; max-width:44rem; width:92vw; max-height:85vh; overflow:auto; padding:1.2rem 1.4rem;">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0;">🔌 Verbinden mit <code id="conn-inst-name"></code></h3>
-      <button onclick="closeConnect()" style="background:#666;">✕</button>
+<div id="connect-modal" class="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="conn-title">
+    <div class="modal-head">
+      <h3 id="conn-title">🔌 Verbinden mit <code id="conn-inst-name"></code></h3>
+      <button class="btn-plain" data-act="close-connect" aria-label="Schließen">✕</button>
     </div>
-    <p style="color:#666; font-size:.85rem;">Host/Port sind Cluster-intern (<code>*.svc.cluster.local</code>). Für Zugriff von außerhalb des Clusters: <code>kubectl port-forward svc/&lt;name&gt; &lt;lport&gt;:6379</code> o.ä.</p>
+    <p class="hint">Host/Port sind Cluster-intern (<code>*.svc.cluster.local</code>). Für Zugriff von außerhalb:
+      <code>kubectl port-forward svc/&lt;name&gt; &lt;lport&gt;:&lt;port&gt;</code></p>
     <div id="conn-body"></div>
   </div>
 </div>
-<style>
-.conn-snippet { background:#111827; color:#a7f3d0; padding:.6rem .8rem; border-radius:6px;
-  font-family: ui-monospace, monospace; font-size:.82rem; overflow-x:auto; margin:.2rem 0 .9rem; }
-.conn-label { font-weight:bold; margin-top:.7rem; display:block; }
-.copy-btn { background:#374151; border-color:#374151; padding:.15rem .5rem; font-size:.75rem; margin-left:.4rem; }
-.kv { font-family:ui-monospace,monospace; font-size:.85rem; }
-.kv b { color:#2563eb; }
-</style>
-<script>
-let connCreds = null, connInstName = '';
 
-function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
-
-function copyText(txt) {
-  navigator.clipboard.writeText(txt).then(() => {}, () => {});
-}
-
-async function showConnect(instID, bindID) {
-  const r = await fetch(`/api/instances/${instID}/bindings/${bindID}/credentials`);
-  if (!r.ok) { alert('❌ Credentials nicht abrufbar'); return; }
-  const j = await r.json();
-  connCreds = j.credentials || {};
-  const row = [...document.querySelectorAll(`#inst-table tr`)].find(tr => tr.innerHTML.includes(instID));
-  connInstName = row ? row.querySelector('td').textContent.trim() : instID;
-  document.getElementById('conn-inst-name').textContent = connInstName;
-  renderConnect();
-  document.getElementById('connect-modal').style.display = 'flex';
-}
-function closeConnect() { document.getElementById('connect-modal').style.display = 'none'; }
-
-function snippet(title, text) {
-  return `<span class="conn-label">${title}<button class="copy-btn" onclick="copyText(this.dataset.t)" data-t="${esc(text).replace(/"/g,'&quot;')}">📋 Kopieren</button></span>` +
-         `<pre class="conn-snippet">${esc(text)}</pre>`;
-}
-
-function renderConnect() {
-  const c = connCreds;
-  const uri = c.uri || c.connection_string || c.connectionString || '';
-  const host = c.host || c.hostname || '';
-  const port = c.port || c.ports && (c.ports[0] !== undefined ? c.ports[0] : '') || '';
-  const user = c.username || c.user || '';
-  const pass = c.password || c.pass || '';
-  const dbname = c.database || c.db_name || c.dbname || '';
-  let html = '';
-
-  // URI zuerst (deckt postgres://, amqp://, redis:// etc. ab)
-  if (uri) html += snippet('Verbindungs-URI', uri);
-
-  // psql
-  if (uri.includes('postgres') || (host && port === '5432')) {
-    html += snippet('psql', `psql "${uri}"`);
-    html += snippet('psycopg2 (Python)', `import psycopg2\nconn = psycopg2.connect("${uri}")`);
-    if (dbname) html += snippet('psql mit Einzelparametern', `psql -h ${host} -p ${port} -U ${user} -d ${dbname}`);
-  }
-  // Redis/Valkey
-  if (uri.includes('redis') || port === '6379') {
-    html += snippet('redis-cli', `redis-cli -u ${uri}`);
-  }
-  // AMQP / RabbitMQ
-  if (uri.includes('amqp')) {
-    html += snippet('Python (pika)', `import pika\nparams = pika.URLParameters("${uri}")\nconn = pika.BlockingConnection(params)`);
-    html += snippet('Management-UI', 'Port 15672 des Service per port-forward freigeben und im Browser öffnen.');
-  }
-  // S3 / SeaweedFS
-  if ('access_key' in c || 'secret_key' in c || c.accessKey) {
-    html += snippet('AWS CLI / s5cmd', `export AWS_ACCESS_KEY_ID=${c.access_key || c.accessKey || ''}\nexport AWS_SECRET_ACCESS_KEY=${c.secret_key || c.secretKey || ''}\n# endpoint: ${c.endpoint || host}`);
-  }
-
-  // Schlüssel/Wert-Tabelle aller Credential-Felder
-  let kv = Object.entries(c).filter(([k]) => k !== 'default_user.conf')
-    .map(([k, v]) => `<tr><td class="kv"><b>${esc(k)}</b></td><td class="kv">${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</td></tr>`).join('');
-  if (kv) html += `<span class="conn-label">Alle Credential-Felder</span><table style="margin-top:.3rem"><tbody>${kv}</tbody></table>`;
-  if (!html) html = '<p>Credentials leer.</p>';
-  document.getElementById('conn-body').innerHTML = html;
-}
-</script>
-<script>
-async function poll(id) {
-  const r = await fetch(`/api/instances/${id}/poll`, {method: 'POST'});
-  const j = await r.json();
-  const el = document.querySelector(`.state[data-id="${id}"]`);
-  if (el) {
-    el.textContent = j.state;
-    el.className = 'state st-' + (j.state || '').replace(/\s+/g, '-');
-  }
-}
-async function bindInst(id) {
-  const r = await fetch(`/api/instances/${id}/bindings`, {method: 'POST', headers:{'Content-Type':'application/json'}, body:'{}'});
-  const j = await r.json();
-  if (r.ok) location.reload();
-  else alert('❌ ' + j.error);
-}
-async function unbind(instID, bindID) {
-  if (!confirm('Binding wirklich lösen?')) return;
-  const r = await fetch(`/api/instances/${instID}/bindings/${bindID}`, {method: 'DELETE'});
-  if (r.ok || r.status === 410) location.reload();
-  else { const j = await r.json().catch(() => ({})); alert('❌ ' + (j.error || r.status)); }
-}
-async function deprovision(id) {
-  if (!confirm('Instanz wirklich löschen?')) return;
-  const r = await fetch(`/api/instances/${id}`, {method: 'DELETE'});
-  const j = await r.json().catch(() => ({}));
-  if (r.ok || r.status === 410) location.reload();
-  else alert('❌ ' + (j.error || r.status));
-}
-document.querySelectorAll('.state').forEach(el => poll(el.dataset.id));
-setInterval(() => document.querySelectorAll('.state').forEach(el => poll(el.dataset.id)), 5000);
-</script>
+<script src="/static/instances.js" defer></script>
 {{ template "logpanel" }}
 </body>
 </html>

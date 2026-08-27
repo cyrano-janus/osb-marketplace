@@ -18,10 +18,11 @@ Repo: `github.com/cyrano-janus/osb-marketplace` · Go + Gin, Assets per `go:embe
 
 Ziel: Sich korrekt wie CF verhalten, auch wenn der Broker langsam antwortet.
 
-- [ ] **Async-Provisionierung**: `PUT ?accepts_incomplete=true` senden, `202 Accepted` +
+- [x] **Async-Provisionierung**: `PUT ?accepts_incomplete=true` senden, `202 Accepted` +
       `operation`-Token handhaben, Polling mit `operation` als Query-Param
-- [ ] **Auto-Polling mit Backoff** statt Button-Klick (Interval je Instance-State, Stop bei succeeded/failed)
-- [ ] **410 Gone sauber behandeln**: Instance aus Registry entfernen statt "unknown"
+- [x] **Auto-Polling** (5s) statt Button-Klick, Stop bei succeeded/failed/unknown und bei
+      unsichtbarem Tab — echtes Backoff je State steht noch aus
+- [x] **410 Gone sauber behandeln**: Instance beim Poll aus der Registry entfernen statt "unknown"
 - [ ] **Update-PATCH**: Plan-Wechsel / Parameter-Update an den Broker durchreichen
       (beachtet Korifi-Limitation: dort wird PATCH nicht weitergeleitet — Marketplace kann es richtig)
 - [ ] **Bind mit `bind_resource`** und Bindings-Liste je Instance in der UI
@@ -39,16 +40,19 @@ Ziel: Volle Nutzung der ServiceDefinition-Fähigkeiten des Brokers.
 
 Ziel: Vom Testwerkzeug zum dauerhaft laufenden Dienst.
 
-- [ ] **StateStore-Interface** (Interface existiert im Code bereits): SQLite oder JSON-File
-      statt in-memory; Broker-Creds nie im Klartext auf Disk (Option: Secret-Ref)
+- [ ] **StateStore-Interface**: SQLite oder JSON-File statt in-memory;
+      Broker-Creds nie im Klartext auf Disk (Option: Secret-Ref)
 - [ ] Multi-User light: einfache Basic Auth / Token vor der Marketplace-API
+      (`osbclient.ConstantTimeCompare` war ungenutzt und ist entfernt — beim Bau der Auth
+      direkt `subtle.ConstantTimeCompare` verwenden)
 - [ ] Dockerfile (distroless) + Helm-Chart + Deployment aufs kind-Cluster
 - [ ] GitHub-Actions-CI: build, vet, test, lint
 
 ## Phase 5 — Qualität & Tests
 
-- [ ] Unit-Tests `osbclient` (httptest-Mock-Broker: 201/202-sync, 202-async, 409, 410)
-- [ ] Unit-Tests `registry` (Concurrency, RemoveBroker-Guards)
+- [x] Unit-Tests `osbclient` (httptest-Mock-Broker: 201-sync, 202-async, 409, 410, Context-Abbruch)
+- [x] Unit-Tests `registry` (Concurrency unter `-race`, RemoveBroker-Guards, Kopier-Semantik)
+- [x] Handler-/Template-Tests `web` (Lifecycle provision→bind→unbind→deprovision, Rendering aller Seiten)
 - [ ] E2E-Test gegen Fake-Broker (aus /tmp/fakebroker ins Repo übernehmen → `cmd/testbroker`)
 - [ ] OSB-2.17-Compliance-Checkliste als dokumentierter Testkatalog
 
@@ -68,3 +72,4 @@ Ziel: Vom Testwerkzeug zum dauerhaft laufenden Dienst.
 |---|---|
 | Valkey-Operator panics (`generatePVC`, nil map bei leerem storage) | zurückgestellt; prüfen ob Image v9 älteres Template rendert als Definition im Repo |
 | Port-Forward bricht ab → Registry leer nach Neustart | Phase 4 (Persistenz) adressiert das |
+| Provision-Parameter nur per API, kein Formular | Phase 3 (Plan-Schema-Formulare) |

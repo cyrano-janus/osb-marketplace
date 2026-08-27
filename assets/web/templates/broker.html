@@ -1,13 +1,8 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>Katalog · OSB Marketplace</title>
-  <link rel="stylesheet" href="/static/style.css">
-</head>
+<head>{{ template "head" "Katalog" }}</head>
 <body>
-<header><h1>🛒 OSB Marketplace</h1>
-<nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav></header>
+{{ template "topnav" }}
 <main>
 <h2>Katalog: {{ .Name }}</h2>
 {{ if .Error }}<p class="err">❌ {{ .Error }}</p>{{ end }}
@@ -21,35 +16,27 @@
     <p class="svc-desc">{{ .Description }}</p>
     {{ if .Tags }}<p class="svc-tags">{{ range .Tags }}<span class="tag">{{ . }}</span>{{ end }}</p>{{ end }}
     <table class="plan-table">
-      <tr><th>Plan</th><th>Beschreibung</th><th></th></tr>
+      <thead><tr><th>Plan</th><th>Beschreibung</th><th></th></tr></thead>
+      <tbody>
       {{ $svc := . }}
       {{ range .Plans }}
       <tr>
-        <td><b>{{ .Name }}</b></td>
+        <td><b>{{ .Name }}</b>{{ if .Free }} <span class="tag">free</span>{{ end }}</td>
         <td>{{ .Description }}</td>
-        <td>
-          <input id="pname-{{ .ID }}" placeholder="Instanzname">
-          <button onclick="provision('{{ $svc.ID }}', '{{ .ID }}')">Provisionieren</button>
+        <td class="nowrap">
+          <input id="pname-{{ .ID }}" placeholder="Instanzname" aria-label="Instanzname">
+          <button data-act="provision" data-service="{{ $svc.ID }}" data-plan="{{ .ID }}">Provisionieren</button>
         </td>
       </tr>
       {{ end }}
+      </tbody>
     </table>
   </div>
 {{ end }}
 </div>
-{{ if not .Services }}<p>Keine Services im Katalog.</p>{{ end }}
+{{ if not .Services }}{{ if not .Error }}<p>Keine Services im Katalog.</p>{{ end }}{{ end }}
 </main>
-<script>
-async function provision(serviceID, planID) {
-  const name = document.getElementById('pname-' + planID).value || null;
-  const brokerID = location.pathname.split('/')[2];
-  const r = await fetch(`/api/brokers/${brokerID}/services/${serviceID}/plans/${planID}/instances`, {
-    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name})
-  });
-  const j = await r.json();
-  alert(r.ok ? `✅ Instanz ${j.id} angelegt — Status siehe Instances-Seite` : '❌ ' + j.error);
-}
-</script>
+<script src="/static/catalog.js" defer></script>
 {{ template "logpanel" }}
 </body>
 </html>

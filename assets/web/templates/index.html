@@ -1,41 +1,59 @@
 <!DOCTYPE html>
 <html lang="de">
-<head>
-  <meta charset="utf-8">
-  <title>OSB Marketplace</title>
-  <link rel="stylesheet" href="/static/style.css">
-</head>
+<head>{{ template "head" "" }}</head>
 <body>
-<header><h1>🛒 OSB Marketplace</h1>
-<nav><a href="/">Brokers</a> · <a href="/instances">Instances</a></nav></header>
+{{ template "topnav" }}
 <main>
 <h2>Registrierte Broker</h2>
-<form id="reg-form" onsubmit="registerBroker(this); return false;">
+<form id="reg-form">
   <input name="name" placeholder="Name" required>
   <input name="url" placeholder="http://broker:8080" required>
-  <input name="user" placeholder="User">
-  <input name="pass" type="password" placeholder="Pass">
+  <input name="user" placeholder="User" autocomplete="username">
+  <input name="pass" type="password" placeholder="Pass" autocomplete="new-password">
   <button>Broker registrieren</button>
 </form>
-<p id="reg-msg"></p>
+<p id="reg-msg" role="status"></p>
+
+<div class="catalog-grid">
 {{ range .Brokers }}
-<div class="card">
-  <h3>{{ .Broker.Name }} <small>{{ .Broker.URL }}</small></h3>
-  <a href="/brokers/{{ .Broker.ID }}">Katalog öffnen</a>
-</div>
+  <div class="svc-card svc-card--broker">
+    <div class="svc-head">
+      <span class="svc-logo"><svg width="28" height="28" viewBox="0 0 32 32" role="img" aria-label="Broker" xmlns="http://www.w3.org/2000/svg">
+        <rect width="32" height="32" rx="8" fill="#2563eb"/>
+        <path d="M8 12h16v8H8zM12 8v4h8V8h-8z" fill="#fff"/>
+      </svg></span>
+      <h3>{{ .Broker.Name }}<small>{{ len .Services }} Service{{ if ne (len .Services) 1 }}s{{ end }}</small></h3>
+    </div>
+    <p class="svc-desc">{{ .Broker.URL }}</p>
+    <div class="svc-actions">
+      <a class="btn" href="/brokers/{{ .Broker.ID }}">Katalog öffnen</a>
+      <button class="btn btn-danger" data-act="remove-broker" data-id="{{ .Broker.ID }}" data-name="{{ .Broker.Name }}">Entfernen</button>
+    </div>
+  </div>
 {{ else }}
-<p>Noch keine Broker registriert.</p>
+  <p>Noch keine Broker registriert.</p>
 {{ end }}
+</div>
+
+<h2>Alle Services (brokerübergreifend)</h2>
+<div class="catalog-grid">
+{{ range .AllServices }}
+  <div class="svc-card" style="--accent: {{ svcColor .Name }}">
+    <div class="svc-head">
+      <span class="svc-logo">{{ svcLogo .Name }}</span>
+      <h3>{{ .Name }}<small>{{ .Plans }} Plan{{ if ne .Plans 1 }}s{{ end }}{{ if gt .Brokers 1 }} · {{ .Brokers }} Broker{{ end }}</small></h3>
+    </div>
+    <p class="svc-desc">{{ if .Description }}{{ .Description }}{{ else }}Ohne Beschreibung{{ end }}</p>
+    <div class="svc-actions">
+      <a class="btn" href="/brokers/{{ .BrokerID }}">Katalog {{ .BrokerName }}</a>
+    </div>
+  </div>
+{{ else }}
+  <p>Keine Services verfügbar.</p>
+{{ end }}
+</div>
 </main>
-<script>
-async function registerBroker(f) {
-  const body = Object.fromEntries(new FormData(f));
-  const r = await fetch('/api/brokers', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  const j = await r.json();
-  document.getElementById('reg-msg').textContent = r.ok ? '✅ Registriert (Catalog OK)' : '❌ ' + j.error;
-  if (r.ok) location.reload();
-}
-</script>
+<script src="/static/brokers.js" defer></script>
 {{ template "logpanel" }}
 </body>
 </html>

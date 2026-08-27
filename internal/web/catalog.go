@@ -1,113 +1,91 @@
 package web
 
-import "html/template"
+import (
+	"hash/fnv"
+	"html/template"
+	"strings"
+)
+
+var palette = []string{
+	"#2563eb", "#059669", "#d97706", "#dc2626",
+	"#7c3aed", "#db2777", "#0891b2", "#ca8a04",
+	"#4f46e5", "#16a34a", "#ea580c", "#9333ea",
+}
 
 // svcColor gibt eine Akzentfarbe pro Service-Name (konsistent via FNV-Hash).
 func svcColor(name string) string {
-	h := 2166136261
-	for _, b := range []byte(name) {
-		h ^= int(b)
-		h *= 16777619
-	}
-	palette := []string{
-		"#2563eb", "#059669", "#d97706", "#dc2626",
-		"#7c3aed", "#db2777", "#0891b2", "#ca8a04",
-		"#4f46e5", "#16a34a", "#ea580c", "#9333ea",
-	}
-	return palette[uint32(h)%uint32(len(palette))]
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(name))
+	return palette[h.Sum32()%uint32(len(palette))]
 }
 
-// svcLogo gibt ein SVG-Logo pro Service-Name (case-insensitive).
+// knownLogos ordnet Namensfragmente (kleingeschrieben) Logo-Label und Markenfarbe zu.
+// Die Reihenfolge entscheidet: der erste Treffer gewinnt.
+var knownLogos = []struct {
+	match []string
+	label string
+	color string
+}{
+	{[]string{"postgresql", "postgres", "cnpg"}, "PostgreSQL", "#336791"},
+	{[]string{"redis"}, "Redis", "#E2042C"},
+	{[]string{"rabbitmq", "rabbit", "amqp"}, "RabbitMQ", "#FF6600"},
+	{[]string{"valkey"}, "Valkey", "#1B78C2"},
+	{[]string{"redpanda"}, "Redpanda", "#E14225"},
+	{[]string{"minio"}, "MinIO", "#C79700"},
+	{[]string{"seaweed", "s3"}, "SeaweedFS", "#0066CC"},
+	{[]string{"mongodb", "mongo"}, "MongoDB", "#47A248"},
+	{[]string{"mysql", "mariadb"}, "MySQL", "#F76707"},
+	{[]string{"kafka"}, "Kafka", "#231F20"},
+	{[]string{"elasticsearch", "opensearch"}, "Elasticsearch", "#FF7B00"},
+	{[]string{"kibana"}, "Kibana", "#00BFB3"},
+	{[]string{"prometheus"}, "Prometheus", "#E6522C"},
+	{[]string{"grafana"}, "Grafana", "#F46800"},
+	{[]string{"zookeeper"}, "ZooKeeper", "#444444"},
+	{[]string{"etcd"}, "etcd", "#419EDA"},
+	{[]string{"nats"}, "NATS", "#27AAE1"},
+	{[]string{"memcached"}, "Memcached", "#288D82"},
+	{[]string{"cassandra"}, "Cassandra", "#1287B1"},
+	{[]string{"couchbase"}, "Couchbase", "#EA2328"},
+	{[]string{"neo4j"}, "Neo4j", "#008CC1"},
+	{[]string{"influxdb"}, "InfluxDB", "#22ADF6"},
+	{[]string{"clickhouse"}, "ClickHouse", "#FFCC01"},
+	{[]string{"trino"}, "Trino", "#DD00A1"},
+	{[]string{"presto"}, "Presto", "#5890FF"},
+	{[]string{"keycloak"}, "Keycloak", "#008AAA"},
+	{[]string{"vault"}, "Vault", "#FFD814"},
+	{[]string{"consul"}, "Consul", "#E03875"},
+	{[]string{"cert-manager"}, "cert-manager", "#326CE5"},
+	{[]string{"kubernetes", "k8s"}, "Kubernetes", "#326CE5"},
+}
+
+// svcLogo gibt ein SVG-Logo pro Service-Name (case-insensitive); unbekannte
+// Services bekommen ein neutrales Kürzel-Badge.
 func svcLogo(name string) template.HTML {
-	switch {
-	case contains(name, "postgresql", "postgres", "cnpg"):
-		return svgLogo("PostgreSQL", "#336791")
-	case contains(name, "redis"):
-		return svgLogo("Redis", "#E2042C")
-	case contains(name, "rabbitmq", "rabbit"):
-		return svgLogo("RabbitMQ", "#FF6600")
-	case contains(name, "valkey"):
-		return svgLogo("Valkey", "#FF6600")
-	case contains(name, "redpanda"):
-		return svgLogo("Redpanda", "#FF6600")
-	case contains(name, "minio"):
-		return svgLogo("MinIO", "#C79700")
-	case contains(name, "seaweed", "s3"):
-		return svgLogo("SeaweedFS", "#0066CC")
-	case contains(name, "mongo", "mongodb"):
-		return svgLogo("MongoDB", "#47A248")
-	case contains(name, "mysql"):
-		return svgLogo("MySQL", "#F76707")
-	case contains(name, "kafka"):
-		return svgLogo("Kafka", "#231F20")
-	case contains(name, "elasticsearch", "elasticsearch"):
-		return svgLogo("Elasticsearch", "#FF7B00")
-	case contains(name, "kibana"):
-		return svgLogo("Kibana", "#FF7B00")
-	case contains(name, "prometheus"):
-		return svgLogo("Prometheus", "#E6522C")
-	case contains(name, "grafana"):
-		return svgLogo("Grafana", "#FF7B00")
-	case contains(name, "zookeeper"):
-		return svgLogo("ZooKeeper", "#444444")
-	case contains(name, "etcd"):
-		return svgLogo("etcd", "#FF6600")
-	case contains(name, "nats"):
-		return svgLogo("NATS", "#FF6600")
-	case contains(name, "memcached"):
-		return svgLogo("Memcached", "#FF6600")
-	case contains(name, "cassandra"):
-		return svgLogo("Cassandra", "#FF6600")
-	case contains(name, "couchbase"):
-		return svgLogo("Couchbase", "#FF6600")
-	case contains(name, "neo4j"):
-		return svgLogo("Neo4j", "#FF6600")
-	case contains(name, "influxdb"):
-		return svgLogo("InfluxDB", "#FF6600")
-	case contains(name, "clickhouse"):
-		return svgLogo("ClickHouse", "#FF6600")
-	case contains(name, "trino"):
-		return svgLogo("Trino", "#FF6600")
-	case contains(name, "presto"):
-		return svgLogo("Presto", "#FF6600")
-	case contains(name, "keycloak"):
-		return svgLogo("Keycloak", "#FF6600")
-	case contains(name, "vault"):
-		return svgLogo("Vault", "#FF6600")
-	case contains(name, "consul"):
-		return svgLogo("Consul", "#FF6600")
-	case contains(name, "cert-manager"):
-		return svgLogo("cert-manager", "#FF6600")
-	case contains(name, "kubernetes", "k8s"):
-		return svgLogo("Kubernetes", "#326CE5")
-	default:
-		return svgLogo(name, "6B7280")
-	}
-}
-
-func svgLogo(label, color string) template.HTML {
-	return template.HTML(`<svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="32" height="32" rx="8" fill="` + color + `"/>
-  <text x="16" y="21" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">` + truncate(label, 4) + `</text>
-</svg>`)
-}
-
-func contains(s string, substrs ...string) bool {
-	for _, sub := range substrs {
-		if len(sub) > 0 && len(s) >= len(sub) {
-			for i := 0; i <= len(s)-len(sub); i++ {
-				if s[i:i+len(sub)] == sub {
-					return true
-				}
+	lower := strings.ToLower(name)
+	for _, l := range knownLogos {
+		for _, m := range l.match {
+			if strings.Contains(lower, m) {
+				return svgLogo(l.label, l.color)
 			}
 		}
 	}
-	return false
+	return svgLogo(name, "#6B7280")
 }
 
+func svgLogo(label, color string) template.HTML {
+	return template.HTML(`<svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="` +
+		template.HTMLEscapeString(label) + `">
+  <rect width="32" height="32" rx="8" fill="` + template.HTMLEscapeString(color) + `"/>
+  <text x="16" y="21" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#fff">` +
+		template.HTMLEscapeString(truncate(label, 4)) + `</text>
+</svg>`)
+}
+
+// truncate kürzt auf n Zeichen (runen-sicher, damit kein UTF-8 zerschnitten wird).
 func truncate(s string, n int) string {
-	if len(s) <= n {
+	r := []rune(s)
+	if len(r) <= n {
 		return s
 	}
-	return s[:n]
+	return string(r[:n])
 }
